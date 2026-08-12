@@ -1,0 +1,535 @@
+-- =========================================================================
+-- LIGHT HUB ULTIMATE - FIXED & EXECUTOR COMPATIBLE (DELTA / ALL EXECUTORS)
+-- =========================================================================
+
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- Safe GUI Parent Detection
+local function getSafeGuiParent()
+    if gethui then
+        return gethui()
+    end
+    local success, coreGui = pcall(function() return game:GetService("CoreGui") end)
+    if success and coreGui then
+        return coreGui
+    end
+    return LocalPlayer:WaitForChild("PlayerGui")
+end
+
+local GuiParent = getSafeGuiParent()
+
+if GuiParent:FindFirstChild("LightHubFixed") then
+    GuiParent.LightHubFixed:Destroy()
+end
+
+-- =========================================================================
+-- 👁️ STATE & COLOR ENGINE
+-- =========================================================================
+local ESP_Enabled = false
+local CurrentColorMode = "Rainbow"
+local CurrentEffectMode = "None"
+
+local ColorPalette = {
+    Red = Color3.fromRGB(255, 50, 50),
+    Green = Color3.fromRGB(50, 255, 80),
+    Orange = Color3.fromRGB(255, 140, 0),
+    Blue = Color3.fromRGB(50, 150, 255),
+    Yellow = Color3.fromRGB(255, 220, 0),
+    Pink = Color3.fromRGB(255, 105, 180)
+}
+
+local function getActiveColor()
+    if CurrentColorMode == "Rainbow" then
+        return Color3.fromHSV((tick() * 0.4) % 1, 0.9, 1)
+    else
+        return ColorPalette[CurrentColorMode] or Color3.fromRGB(255, 50, 50)
+    end
+end
+
+-- =========================================================================
+-- ⚡ SAFE ESP & PLAYER EFFECTS
+-- =========================================================================
+local function removeExtras(character)
+    pcall(function()
+        for _, item in ipairs(character:GetChildren()) do
+            if item.Name == "LH_ESP" or item.Name == "LH_Effect" or item.Name == "LH_Platform" then
+                item:Destroy()
+            end
+        end
+    end)
+end
+
+local function applyPlayerHacks(player)
+    if player == LocalPlayer then return end
+
+    local function setupChar(char)
+        if not char then return end
+        removeExtras(char)
+
+        pcall(function()
+            -- 1. Apply ESP Highlight
+            if ESP_Enabled then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "LH_ESP"
+                highlight.Adornee = char
+                highlight.FillColor = getActiveColor()
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight.FillTransparency = 0.35
+                highlight.OutlineTransparency = 0
+                highlight.Parent = char
+            end
+
+            local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso")
+            if root then
+                -- 2. Apply Custom Effects
+                if CurrentEffectMode == "Sparkle" then
+                    local sp = Instance.new("Sparkles")
+                    sp.Name = "LH_Effect"
+                    sp.SparkleColor = getActiveColor()
+                    sp.Parent = root
+                elseif CurrentEffectMode == "Fire" then
+                    local fire = Instance.new("Fire")
+                    fire.Name = "LH_Effect"
+                    fire.Size = 7
+                    fire.Color = getActiveColor()
+                    fire.Parent = root
+                elseif CurrentEffectMode == "Smoke" then
+                    local smoke = Instance.new("Smoke")
+                    smoke.Name = "LH_Effect"
+                    smoke.Opacity = 0.5
+                    smoke.Color = getActiveColor()
+                    smoke.Parent = root
+                elseif CurrentEffectMode == "Platform" then
+                    local plat = Instance.new("Part")
+                    plat.Name = "LH_Platform"
+                    plat.Size = Vector3.new(4.5, 0.5, 4.5)
+                    plat.CanCollide = true
+                    plat.Anchored = false
+                    plat.Material = Enum.Material.Neon
+                    plat.Color = getActiveColor()
+                    plat.Position = root.Position - Vector3.new(0, 3.4, 0)
+                    plat.Parent = char
+
+                    local weld = Instance.new("WeldConstraint")
+                    weld.Part0 = root
+                    weld.Part1 = plat
+                    weld.Parent = plat
+                end
+            end
+        end)
+    end
+
+    if player.Character then setupChar(player.Character) end
+    player.CharacterAdded:Connect(setupChar)
+end
+
+local function refreshAllHacks()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            applyPlayerHacks(p)
+        end
+    end
+end
+
+-- Live Rainbow & Dynamic Updating Loop
+RunService.RenderStepped:Connect(function()
+    local dynamicColor = getActiveColor()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            pcall(function()
+                local hl = p.Character:FindFirstChild("LH_ESP")
+                if hl then hl.FillColor = dynamicColor end
+
+                local plat = p.Character:FindFirstChild("LH_Platform")
+                if plat then plat.Color = dynamicColor end
+
+                local eff = p.Character:FindFirstChild("LH_Effect")
+                if eff then
+                    if eff:IsA("Sparkles") then eff.SparkleColor = dynamicColor end
+                    if eff:IsA("Fire") or eff:IsA("Smoke") then eff.Color = dynamicColor end
+                end
+            end)
+        end
+    end
+end)
+
+for _, p in ipairs(Players:GetPlayers()) do applyPlayerHacks(p) end
+Players.PlayerAdded:Connect(applyPlayerHacks)
+
+-- =========================================================================
+-- 🖥️ GUI CREATION
+-- =========================================================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "LightHubFixed"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = GuiParent
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 310, 0, 52)
+MainFrame.Position = UDim2.new(0.5, -155, 0.2, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 16, 20)
+MainFrame.BorderSizePixel = 1
+MainFrame.BorderColor3 = Color3.fromRGB(255, 220, 80)
+MainFrame.ClipsDescendants = true
+MainFrame.Parent = ScreenGui
+
+-- Header
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 52)
+Header.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
+Header.BorderSizePixel = 0
+Header.Parent = MainFrame
+
+-- Custom Light Emblem
+local IconBox = Instance.new("Frame")
+IconBox.Size = UDim2.new(0, 34, 0, 34)
+IconBox.Position = UDim2.new(0, 9, 0, 9)
+IconBox.BackgroundColor3 = Color3.fromRGB(35, 30, 10)
+IconBox.BorderColor3 = Color3.fromRGB(255, 220, 80)
+IconBox.Parent = Header
+
+local Diamond = Instance.new("Frame")
+Diamond.Size = UDim2.new(0, 18, 0, 18)
+Diamond.Position = UDim2.new(0.5, -9, 0.5, -9)
+Diamond.BackgroundColor3 = Color3.fromRGB(255, 240, 120)
+Diamond.Rotation = 45
+Diamond.BorderSizePixel = 0
+Diamond.Parent = IconBox
+
+local Core = Instance.new("Frame")
+Core.Size = UDim2.new(0, 10, 0, 10)
+Core.Position = UDim2.new(0.5, -5, 0.5, -5)
+Core.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+Core.BorderSizePixel = 0
+Core.Parent = Diamond
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(0, 180, 0, 20)
+Title.Position = UDim2.new(0, 52, 0, 7)
+Title.BackgroundTransparency = 1
+Title.Text = "Light Hub Premium"
+Title.TextColor3 = Color3.fromRGB(255, 245, 180)
+Title.TextSize = 14
+Title.Font = Enum.Font.SourceSansBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Header
+
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(0, 180, 0, 16)
+Subtitle.Position = UDim2.new(0, 52, 0, 26)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "All Hacks & Rainbow Active"
+Subtitle.TextColor3 = Color3.fromRGB(160, 160, 130)
+Subtitle.TextSize = 11
+Subtitle.Font = Enum.Font.SourceSans
+Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+Subtitle.Parent = Header
+
+local ArrowBtn = Instance.new("TextButton")
+ArrowBtn.Size = UDim2.new(0, 40, 0, 52)
+ArrowBtn.Position = UDim2.new(1, -40, 0, 0)
+ArrowBtn.BackgroundTransparency = 1
+ArrowBtn.Text = "v"
+ArrowBtn.TextColor3 = Color3.fromRGB(255, 230, 120)
+ArrowBtn.TextSize = 14
+ArrowBtn.Font = Enum.Font.SourceSansBold
+ArrowBtn.Parent = Header
+
+-- Content Container
+local ContentFrame = Instance.new("ScrollingFrame")
+ContentFrame.Size = UDim2.new(1, -12, 0, 270)
+ContentFrame.Position = UDim2.new(0, 6, 0, 58)
+ContentFrame.BackgroundTransparency = 1
+ContentFrame.BorderSizePixel = 0
+ContentFrame.ScrollBarThickness = 2
+ContentFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 220, 100)
+ContentFrame.Parent = MainFrame
+
+local UIList = Instance.new("UIListLayout")
+UIList.SortOrder = Enum.SortOrder.LayoutOrder
+UIList.Padding = UDim.new(0, 6)
+UIList.Parent = ContentFrame
+
+local function updateMenuHeight()
+    ContentFrame.CanvasSize = UDim2.new(0, 0, 0, UIList.AbsoluteContentSize.Y + 12)
+end
+UIList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateMenuHeight)
+
+-- Dragging Engine
+local dragging, dragInput, dragStart, startPos
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+    end
+end)
+Header.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+end)
+
+-- Open/Close Dropdown Animation
+local isOpen = false
+ArrowBtn.Activated:Connect(function()
+    isOpen = not isOpen
+    ArrowBtn.Text = isOpen and "^" or "v"
+    local targetHeight = isOpen and math.min(58 + UIList.AbsoluteContentSize.Y + 14, 350) or 52
+    TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 310, 0, targetHeight)
+    }):Play()
+end)
+
+-- =========================================================================
+-- 🎛️ UI COMPONENT BUILDERS (USES ACTIVATED FOR MOBILE EXECUTORS)
+-- =========================================================================
+
+local function CreateToggle(titleText, default, callback)
+    local state = default
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, -4, 0, 32)
+    frame.BackgroundColor3 = Color3.fromRGB(25, 26, 32)
+    frame.BorderSizePixel = 1
+    frame.BorderColor3 = Color3.fromRGB(50, 50, 60)
+    frame.Parent = ContentFrame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -55, 1, 0)
+    label.Position = UDim2.new(0, 8, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = titleText
+    label.TextColor3 = Color3.fromRGB(220, 220, 220)
+    label.Font = Enum.Font.SourceSans
+    label.TextSize = 13
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.new(0, 36, 0, 18)
+    track.Position = UDim2.new(1, -44, 0.5, -9)
+    track.BackgroundColor3 = state and Color3.fromRGB(255, 220, 80) or Color3.fromRGB(45, 45, 55)
+    track.BorderSizePixel = 0
+    track.Parent = frame
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.new(0, 14, 0, 14)
+    knob.Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+    knob.BackgroundColor3 = state and Color3.fromRGB(20, 20, 20) or Color3.fromRGB(180, 180, 180)
+    knob.BorderSizePixel = 0
+    knob.Parent = track
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.Parent = frame
+
+    btn.Activated:Connect(function()
+        state = not state
+        TweenService:Create(track, TweenInfo.new(0.2), {BackgroundColor3 = state and Color3.fromRGB(255, 220, 80) or Color3.fromRGB(45, 45, 55)}):Play()
+        TweenService:Create(knob, TweenInfo.new(0.2, Enum.EasingStyle.Back), {
+            Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7),
+            BackgroundColor3 = state and Color3.fromRGB(20, 20, 20) or Color3.fromRGB(180, 180, 180)
+        }):Play()
+
+        if callback then callback(state) end
+    end)
+end
+
+local function CreateColorDropdown()
+    local colors = {"Rainbow", "Red", "Green", "Orange", "Blue", "Yellow", "Pink"}
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(1, -4, 0, 32)
+    container.BackgroundColor3 = Color3.fromRGB(25, 26, 32)
+    container.BorderSizePixel = 1
+    container.BorderColor3 = Color3.fromRGB(50, 50, 60)
+    container.ClipsDescendants = true
+    container.Parent = ContentFrame
+
+    local headerBtn = Instance.new("TextButton")
+    headerBtn.Size = UDim2.new(1, 0, 0, 32)
+    headerBtn.BackgroundTransparency = 1
+    headerBtn.Text = "  ESP / Effect Color: [ Rainbow ]"
+    headerBtn.TextColor3 = Color3.fromRGB(255, 220, 100)
+    headerBtn.Font = Enum.Font.SourceSansBold
+    headerBtn.TextSize = 13
+    headerBtn.TextXAlignment = Enum.TextXAlignment.Left
+    headerBtn.Parent = container
+
+    local arrow = Instance.new("TextLabel")
+    arrow.Size = UDim2.new(0, 30, 0, 32)
+    arrow.Position = UDim2.new(1, -30, 0, 0)
+    arrow.BackgroundTransparency = 1
+    arrow.Text = "v"
+    arrow.TextColor3 = Color3.fromRGB(180, 180, 180)
+    arrow.Font = Enum.Font.SourceSansBold
+    arrow.TextSize = 12
+    arrow.Parent = container
+
+    local listFrame = Instance.new("Frame")
+    listFrame.Size = UDim2.new(1, -12, 0, #colors * 26)
+    listFrame.Position = UDim2.new(0, 6, 0, 34)
+    listFrame.BackgroundTransparency = 1
+    listFrame.Parent = container
+
+    local layout = Instance.new("UIListLayout")
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 2)
+    layout.Parent = listFrame
+
+    local isExpanded = false
+    headerBtn.Activated:Connect(function()
+        isExpanded = not isExpanded
+        arrow.Text = isExpanded and "^" or "v"
+        local targetH = isExpanded and (38 + (#colors * 28)) or 32
+        TweenService:Create(container, TweenInfo.new(0.25), {Size = UDim2.new(1, -4, 0, targetH)}):Play()
+        task.wait(0.25)
+        updateMenuHeight()
+    end)
+
+    for _, cName in ipairs(colors) do
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, 0, 0, 24)
+        btn.BackgroundColor3 = Color3.fromRGB(32, 34, 42)
+        btn.BorderSizePixel = 1
+        btn.BorderColor3 = Color3.fromRGB(45, 45, 55)
+        btn.Text = "    " .. (cName == "Rainbow" and "🌈 Rainbow" or cName)
+        btn.TextColor3 = cName == "Rainbow" and Color3.fromRGB(255, 200, 100) or Color3.fromRGB(200, 200, 200)
+        btn.Font = Enum.Font.SourceSans
+        btn.TextSize = 12
+        btn.TextXAlignment = Enum.TextXAlignment.Left
+        btn.Parent = listFrame
+
+        btn.Activated:Connect(function()
+            CurrentColorMode = cName
+            headerBtn.Text = "  ESP / Effect Color: [ " .. cName .. " ]"
+            refreshAllHacks()
+        end)
+    end
+end
+
+local function CreateEffectDropdown()
+    local effects = {"None", "Sparkle", "Fire", "Smoke", "Platform"}
+    local container = Instance.new("Frame")
+    container.Size = UDim2.new(1, -4, 0, 32)
+    container.BackgroundColor3 = Color3.fromRGB(25, 26, 32)
+    container.BorderSizePixel = 1
+    container.BorderColor3 = Color3.fromRGB(50, 50, 60)
+    container.ClipsDescendants = true
+    container.Parent = ContentFrame
+
+    local headerBtn = Instance.new("TextButton")
+    headerBtn.Size = UDim2.new(1, 0, 0, 32)
+    headerBtn.BackgroundTransparency = 1
+    headerBtn.Text = "  Player Effect: [ None ]"
+    headerBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+    headerBtn.Font = Enum.Font.SourceSans
+    headerBtn.TextSize = 13
+    headerBtn.TextXAlignment = Enum.TextXAlignment.Left
+    headerBtn.Parent = container
+
+    local arrow = Instance.new("TextLabel")
+    arrow.Size = UDim2.new(0, 30, 0, 32)
+    arrow.Position = UDim2.new(1, -30, 0, 0)
+    arrow.BackgroundTransparency = 1
+    arrow.Text = "v"
+    arrow.TextColor3 = Color3.fromRGB(180, 180, 180)
+    arrow.Font = Enum.Font.SourceSansBold
+    arrow.TextSize = 12
+    arrow.Parent = container
+
+    local listFrame = Instance.new("Frame")
+    listFrame.Size = UDim2.new(1, -12, 0, #effects * 26)
+    listFrame.Position = UDim2.new(0, 6, 0, 34)
+    listFrame.BackgroundTransparency = 1
+    listFrame.Parent = container
+
+    local layout = Instance.new("UIListLayout")
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 2)
+    layout.Parent = listFrame
+
+    local isExpanded = false
+    headerBtn.Activated:Connect(function()
+        isExpanded = not isExpanded
+        arrow.Text = isExpanded and "^" or "v"
+        local targetH = isExpanded and (38 + (#effects * 28)) or 32
+        TweenService:Create(container, TweenInfo.new(0.25), {Size = UDim2.new(1, -4, 0, targetH)}):Play()
+        task.wait(0.25)
+        updateMenuHeight()
+    end)
+
+    for _, eName in ipairs(effects) do
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, 0, 0, 24)
+        btn.BackgroundColor3 = Color3.fromRGB(32, 34, 42)
+        btn.BorderSizePixel = 1
+        btn.BorderColor3 = Color3.fromRGB(45, 45, 55)
+        btn.Text = "    " .. eName
+        btn.TextColor3 = Color3.fromRGB(200, 200, 200)
+        btn.Font = Enum.Font.SourceSans
+        btn.TextSize = 12
+        btn.TextXAlignment = Enum.TextXAlignment.Left
+        btn.Parent = listFrame
+
+        btn.Activated:Connect(function()
+            CurrentEffectMode = eName
+            headerBtn.Text = "  Player Effect: [ " .. eName .. " ]"
+            refreshAllHacks()
+        end)
+    end
+end
+
+local function CreateSlider(title, min, max, default, callback)
+    local sliderFrame = Instance.new("Frame")
+    sliderFrame.Size = UDim2.new(1, -4, 0, 38)
+    sliderFrame.BackgroundColor3 = Color3.fromRGB(25, 26, 32)
+    sliderFrame.BorderSizePixel = 1
+    sliderFrame.BorderColor3 = Color3.fromRGB(50, 50, 60)
+    sliderFrame.Parent = ContentFrame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -10, 0, 16)
+    label.Position = UDim2.new(0, 6, 0, 2)
+    label.BackgroundTransparency = 1
+    label.Text = title .. ": " .. tostring(default)
+    label.TextColor3 = Color3.fromRGB(220, 220, 220)
+    label.Font = Enum.Font.SourceSans
+    label.TextSize = 12
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = sliderFrame
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(1, -12, 0, 8)
+    bar.Position = UDim2.new(0, 6, 0, 22)
+    bar.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
+    bar.BorderSizePixel = 0
+    bar.Parent = sliderFrame
+
+    local fill = Instance.new("Frame")
+    local initPercent = math.clamp((default - min) / (max - min), 0, 1)
+    fill.Size = UDim2.new(initPercent, 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(255, 220, 80)
+    fill.BorderSizePixel = 0
+    fill.Parent = bar
+
+    local function update(input)
+        local pos = math.clamp((input.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+        local val = math.floor(min + (max - min) * pos)
+        fill.Size = UDim2.new(pos, 0, 1, 0)
+      
